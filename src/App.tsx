@@ -5,6 +5,7 @@ import { SceneStage } from './components/SceneStage';
 import { HelperKeyboard } from './components/HelperKeyboard';
 import { ScenePickerModal } from './components/ScenePickerModal';
 import { GuideModal } from './components/GuideModal';
+import { SplashScreen } from './components/SplashScreen';
 import {
   playKeyHit,
   playKeyMiss,
@@ -15,7 +16,7 @@ import {
   stopSpeech,
 } from './utils/sound';
 
-type ViewMode = 'PLAYING' | 'ALL_COMPLETE';
+type ViewMode = 'SPLASH' | 'PLAYING' | 'ALL_COMPLETE';
 
 interface StoredProgress {
   completedSceneIds: string[];
@@ -44,7 +45,7 @@ function loadProgress(): StoredProgress {
 }
 
 export default function App() {
-  const [viewMode, setViewMode] = useState<ViewMode>('PLAYING');
+  const [viewMode, setViewMode] = useState<ViewMode>('SPLASH');
   const [sceneIndex, setSceneIndex] = useState(0);
   const [letterCase, setLetterCase] = useState<LetterCase>(() =>
     Math.random() < 0.5 ? 'lower' : 'upper'
@@ -326,6 +327,14 @@ export default function App() {
 
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
+      if (viewMode === 'SPLASH') {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          resetSceneState(0);
+        }
+        return;
+      }
+
       if (isSceneComplete && viewMode === 'PLAYING') {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
@@ -349,6 +358,7 @@ export default function App() {
     viewMode,
     handleAdvanceScene,
     processLetterInput,
+    resetSceneState,
   ]);
 
   useEffect(() => {
@@ -368,7 +378,11 @@ export default function App() {
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-8 px-4 py-3 sm:px-6">
           <button
             type="button"
-            onClick={() => resetSceneState(0)}
+            onClick={() => {
+              clearPendingTimers();
+              stopSpeech();
+              setViewMode('SPLASH');
+            }}
             className="font-display text-xl font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
           >
             WordMeadow
@@ -381,9 +395,13 @@ export default function App() {
             <button
               type="button"
               onClick={() => {
-                setViewMode('PLAYING');
                 setShowScenesModal(false);
                 setShowGuideModal(false);
+                if (viewMode === 'SPLASH') {
+                  resetSceneState(sceneIndex);
+                } else {
+                  setViewMode('PLAYING');
+                }
               }}
               className={`transition-colors hover:text-slate-900 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
                 viewMode === 'PLAYING'
@@ -435,7 +453,15 @@ export default function App() {
 
       {/* Main Content — Pictures First */}
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6 sm:py-6 flex flex-col gap-4">
-        {viewMode === 'PLAYING' ? (
+        {viewMode === 'SPLASH' ? (
+          <SplashScreen
+            scenes={SCENES}
+            completedSceneIds={savedProgress.completedSceneIds}
+            onStart={() => resetSceneState(0)}
+            onSelectScene={(idx) => resetSceneState(idx)}
+            onOpenAllScenes={() => setShowScenesModal(true)}
+          />
+        ) : viewMode === 'PLAYING' ? (
           <>
             <SceneStage
               scene={currentScene}
@@ -596,7 +622,7 @@ export default function App() {
       {showScenesModal && (
         <ScenePickerModal
           scenes={SCENES}
-          currentSceneIndex={sceneIndex}
+          currentSceneIndex={viewMode === 'SPLASH' ? -1 : sceneIndex}
           completedSceneIds={savedProgress.completedSceneIds}
           onSelectScene={(idx) => resetSceneState(idx)}
           onClose={() => setShowScenesModal(false)}

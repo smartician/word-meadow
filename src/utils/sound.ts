@@ -126,7 +126,9 @@ export function playSceneComplete(soundEnabled: boolean): void {
 // Natural Gemini TTS audio cache & playback
 const ttsAudioUrlCache = new Map<string, string>();
 const ttsPendingFetch = new Map<string, Promise<string | null>>();
-let ttsEndpointUnavailable = false;
+let ttsEndpointUnavailable =
+  typeof window !== 'undefined' &&
+  window.location.hostname.endsWith('.github.io');
 let activeAudioElement: HTMLAudioElement | null = null;
 let latestSpeechToken = 0;
 
