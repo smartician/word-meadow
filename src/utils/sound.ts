@@ -126,10 +126,13 @@ export function playSceneComplete(soundEnabled: boolean): void {
 // Natural Gemini TTS audio cache & playback
 const ttsAudioUrlCache = new Map<string, string>();
 const ttsPendingFetch = new Map<string, Promise<string | null>>();
+let ttsEndpointUnavailable = false;
 let activeAudioElement: HTMLAudioElement | null = null;
 let latestSpeechToken = 0;
 
 async function fetchWordTtsUrl(word: string): Promise<string | null> {
+  if (ttsEndpointUnavailable) return null;
+
   const key = word.toLowerCase();
   const cached = ttsAudioUrlCache.get(key);
   if (cached) return cached;
@@ -140,7 +143,12 @@ async function fetchWordTtsUrl(word: string): Promise<string | null> {
   const promise = (async () => {
     try {
       const response = await fetch(`/api/tts?word=${encodeURIComponent(key)}`);
-      if (!response.ok) return null;
+      const contentType = response.headers.get('content-type') || '';
+      if (response.status === 404 || response.status === 503) {
+        ttsEndpointUnavailable = true;
+        return null;
+      }
+      if (!response.ok || !contentType.includes('audio')) return null;
       const blob = await response.blob();
       if (!blob || blob.size === 0) return null;
       const objectUrl = URL.createObjectURL(blob);

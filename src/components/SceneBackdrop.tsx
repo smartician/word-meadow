@@ -178,10 +178,16 @@ export const SceneBackdrop: React.FC<SceneBackdropProps> = ({
 }) => {
   const [imageError, setImageError] = useState(false);
 
-  if (scene.backdropImage && !imageError) {
+  const resolvedBackdropSrc = scene.backdropImage
+    ? scene.backdropImage.startsWith('/')
+      ? `${import.meta.env.BASE_URL}${scene.backdropImage.slice(1)}`
+      : scene.backdropImage
+    : undefined;
+
+  if (resolvedBackdropSrc && !imageError) {
     return (
       <img
-        src={scene.backdropImage}
+        src={resolvedBackdropSrc}
         alt={`${scene.title} illustrated backdrop`}
         referrerPolicy="no-referrer"
         onError={() => setImageError(true)}
