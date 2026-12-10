@@ -1,0 +1,8 @@
+{
+  "name": "WordMeadow",
+  "description": "An interactive picture-book app that teaches children how to read and type through illustrated themed scenes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
