@@ -168,11 +168,27 @@ async function fetchWordTtsUrl(word: string): Promise<string | null> {
 }
 
 export function prefetchWords(words: string[]): void {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || ttsEndpointUnavailable) return;
   words.forEach((word, index) => {
     window.setTimeout(() => {
       void fetchWordTtsUrl(word);
     }, index * 120);
+  });
+}
+
+export function prefetchLetters(letters: string[]): void {
+  if (typeof window === 'undefined' || ttsEndpointUnavailable) return;
+  const unique = Array.from(
+    new Set(
+      letters
+        .map((c) => c.toLowerCase())
+        .filter((c) => /^[a-z]$/.test(c))
+    )
+  );
+  unique.forEach((letter, index) => {
+    window.setTimeout(() => {
+      void fetchWordTtsUrl(letter);
+    }, 650 + index * 90);
   });
 }
 
@@ -206,16 +222,25 @@ function pickBestBrowserVoice(): SpeechSynthesisVoice | null {
   return pool[0] ?? null;
 }
 
-function speakWithBrowserFallback(word: string): void {
+function formatBrowserSpeechText(text: string): string {
+  const lower = text.toLowerCase();
+  if (lower.length === 1) {
+    // Avoid browsers reading "a" as "uh" instead of the letter name "ay"
+    return lower === 'a' ? 'ay' : lower.toUpperCase();
+  }
+  return text;
+}
+
+function speakWithBrowserFallback(text: string, rate = 0.88): void {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   try {
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(word);
+    const utterance = new SpeechSynthesisUtterance(formatBrowserSpeechText(text));
     const preferredVoice = pickBestBrowserVoice();
     if (preferredVoice) {
       utterance.voice = preferredVoice;
     }
-    utterance.rate = 0.88;
+    utterance.rate = rate;
     utterance.pitch = 1.04;
     utterance.lang = 'en-US';
     window.speechSynthesis.speak(utterance);
@@ -264,5 +289,38 @@ export async function speakWord(
     }
   }
 
-  speakWithBrowserFallback(word);
+  speakWithBrowserFallback(word, 0.88);
+}
+
+export async function speakLetter(
+  letter: string,
+  speechEnabled: boolean
+): Promise<void> {
+  if (!speechEnabled) return;
+  const clean = letter.trim().toLowerCase();
+  if (!/^[a-z]$/.test(clean)) return;
+
+  stopSpeech();
+  const token = ++latestSpeechToken;
+
+  // Use cached Gemini letter audio when already fetched; otherwise speak immediately via fallback
+  // so typing feedback stays instantaneous without lag.
+  const cachedUrl = ttsAudioUrlCache.get(clean);
+  if (cachedUrl) {
+    try {
+      const audio = new Audio(cachedUrl);
+      activeAudioElement = audio;
+      await audio.play();
+      return;
+    } catch {
+      // Fall back to browser voice if audio play fails
+    }
+  }
+
+  if (!ttsEndpointUnavailable) {
+    void fetchWordTtsUrl(clean);
+  }
+
+  if (token !== latestSpeechToken) return;
+  speakWithBrowserFallback(clean, 0.96);
 }

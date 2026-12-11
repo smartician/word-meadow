@@ -39,6 +39,8 @@ async function generateWordAudio(word: string): Promise<Buffer> {
     throw new Error('GEMINI_API_KEY is not configured');
   }
 
+  const isSingleLetter = word.length === 1;
+
   const promise = (async () => {
     const response = await ttsAi.models.generateContent({
       model: 'gemini-3.8-flash-lite-tts',
@@ -47,10 +49,11 @@ async function generateWordAudio(word: string): Promise<Buffer> {
           role: 'user',
           parts: [
             {
-              text: `${word}.`,
+              text: isSingleLetter ? word.toUpperCase() : `${word}.`,
               speechMetadata: {
-                style:
-                  'Warm, gentle, cheerful elementary teacher speaking a single word clearly and naturally to a young child',
+                style: isSingleLetter
+                  ? 'Warm, gentle, cheerful elementary teacher clearly pronouncing the name of this single alphabet letter to a young child (for example, saying ay for A)'
+                  : 'Warm, gentle, cheerful elementary teacher speaking a single word clearly and naturally to a young child',
               },
             },
           ],

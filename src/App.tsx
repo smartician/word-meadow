@@ -11,7 +11,9 @@ import {
   playKeyMiss,
   playSceneComplete,
   playWordComplete,
+  prefetchLetters,
   prefetchWords,
+  speakLetter,
   speakWord,
   stopSpeech,
 } from './utils/sound';
@@ -104,10 +106,12 @@ export default function App() {
     }
   }, [savedProgress]);
 
-  // Prefetch natural Gemini TTS audio for all words in the active scene
+  // Prefetch natural Gemini TTS audio for words and letters in the active scene
   useEffect(() => {
     if (voiceEnabled && viewMode === 'PLAYING') {
-      prefetchWords(currentScene.objects.map((o) => o.word));
+      const words = currentScene.objects.map((o) => o.word);
+      prefetchWords(words);
+      prefetchLetters(words.join('').split(''));
     }
   }, [currentScene, voiceEnabled, viewMode]);
 
@@ -235,6 +239,7 @@ export default function App() {
       if (char === expected) {
         setSessionHits((prev) => prev + 1);
         const nextTypedCount = typedCount + 1;
+        void speakLetter(char, voiceEnabled);
 
         setLastHitChar(char);
         setLastWrongChar(null);
@@ -312,6 +317,7 @@ export default function App() {
       completedIds,
       currentScene,
       soundEnabled,
+      voiceEnabled,
     ]
   );
 
